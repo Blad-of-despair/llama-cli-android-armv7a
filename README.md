@@ -1,6 +1,8 @@
-# llama-cli-android-armv7a
+# llama-cli & llama-server for 32-bit ARM (armeabi-v7a) Android / Termux
 
-Precompiled 32-bit ARM (`armeabi-v7a`) standalone binary of **`llama-cli`** built from [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) for Android / Termux.
+Precompiled standalone binaries of **`llama-cli`** and **`llama-server`** built from [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) for Android / Termux on 32-bit ARM (`armeabi-v7a`).
+
+Host an LLM directly on your Android phone and interact with it via CLI or use `llama-server` as an OpenAI-compatible API server accessible from your laptop, desktop, tablet, or other devices on your local Wi-Fi network!
 
 ---
 
@@ -21,41 +23,37 @@ Precompiled 32-bit ARM (`armeabi-v7a`) standalone binary of **`llama-cli`** buil
 
 ## 🔒 Verification & Checksums
 
+### `llama-cli` (Command-line Interface)
 | File | SHA-256 Checksum |
 | :--- | :--- |
 | **`llama-cli`** (Extracted binary) | `40413918ddf923261449fc6cb79b1e570bbc974feb270e6a6dfcb13e2c9b8dc0` |
 | **`llama-cli-android-armv7a.zip`** (Release archive) | `79bffde486b5eb1a9de89dcd31ca45892d41298e264cff8ec9474538fd04f68a` |
-| Reference Zip Hash | `053b7abfe4f8ea7dfe469ce18fce55690074ca73c4cd58e8f1bc9451d2f29d0a` |
+
+### `llama-server` (HTTP / OpenAI-compatible Web Server)
+| File | SHA-256 Checksum |
+| :--- | :--- |
+| **`llama-server`** (Extracted binary) | `1d15cf6489dcb0a6fc3735b0a1cc1c1afa092272a19934134964530d5bdbf065` |
+| **`llama-server-android-armv7a.zip`** (Release archive) | `5dfd0dc514340c81a56c8c084a19f47f0bd636c840b3db1c09462319e9b8724f` |
 
 ---
 
-## 📱 Termux Installation & Quick Start
+## 📱 Termux Installation & Setup
 
-Open Termux on your Android device and run:
+Open Termux on your Android device and install prerequisites:
 
 ```bash
-# 1. Install prerequisites
 pkg update && pkg install -y unzip wget
+```
 
-# 2. Download the release archive
+### Option A: Running `llama-cli` (Direct Terminal Chat)
+
+```bash
+# 1. Download & extract
 wget https://github.com/Blad-of-despair/llama-cli-android-armv7a/releases/download/v1.0.0-armv7a/llama-cli-android-armv7a.zip
-
-# 3. Verify checksum
-sha256sum llama-cli-android-armv7a.zip
-
-# 4. Extract and make executable
 unzip llama-cli-android-armv7a.zip
 chmod +x llama-cli
 
-# 5. Verify the binary
-./llama-cli --help
-```
-
-### Running a Model Example
-
-Run a lightweight GGUF model (e.g. Llama-3.2-1B, Qwen2.5-0.5B, or LFM2.5-350M):
-
-```bash
+# 2. Run a model
 ./llama-cli \
   -m model.gguf \
   -p "Hello, tell me a short joke." \
@@ -64,7 +62,74 @@ Run a lightweight GGUF model (e.g. Llama-3.2-1B, Qwen2.5-0.5B, or LFM2.5-350M):
   -t 4
 ```
 
-*Note: `-c 1024` restricts context size to stay within 32-bit virtual memory limits. `-t 4` uses 4 threads (recommended for quad/octa-core mobile CPUs).*
+---
+
+### Option B: Running `llama-server` (Host Locally on Phone & Access on Network)
+
+With `llama-server`, your phone turns into an AI server providing:
+- Built-in web chat UI accessible via browser
+- OpenAI-compatible `/v1/chat/completions` API endpoint
+
+#### 1. Download and Extract `llama-server`
+
+```bash
+wget https://github.com/Blad-of-despair/llama-cli-android-armv7a/releases/download/v1.0.0-armv7a/llama-server-android-armv7a.zip
+unzip llama-server-android-armv7a.zip
+chmod +x llama-server
+```
+
+#### 2. Find Your Phone's Local IP Address
+
+In Termux:
+```bash
+ifconfig | grep inet
+# Or: ip addr show
+# Look for your wlan0 IP, e.g., 192.168.1.50
+```
+
+#### 3. Start the Server
+
+```bash
+./llama-server \
+  -m model.gguf \
+  --host 0.0.0.0 \
+  --port 8080 \
+  -c 1024 \
+  -t 4
+```
+
+- `--host 0.0.0.0`: Binds to all interfaces so other devices on Wi-Fi can connect.
+- `--port 8080`: Listening port.
+- `-c 1024`: Restricts context window to fit within 32-bit addressable virtual memory.
+- `-t 4`: 4 inference threads.
+
+#### 4. Access from Laptop or Other Devices
+
+- **In a Web Browser**: Navigate to `http://<PHONE_IP>:8080` (e.g., `http://192.168.1.50:8080`) to use the built-in web UI.
+- **In Python / OpenAI SDK on Laptop**:
+  ```python
+  from openai import OpenAI
+
+  client = OpenAI(
+      base_url="http://192.168.1.50:8080/v1",
+      api_key="not-needed"
+  )
+
+  response = client.chat.completions.create(
+      model="local-model",
+      messages=[{"role": "user", "content": "Hello from my laptop!"}]
+  )
+  print(response.choices[0].message.content)
+  ```
+- **In cURL**:
+  ```bash
+  curl http://192.168.1.50:8080/v1/chat/completions \
+    -H "Content-Type: application/json" \
+    -d '{
+      "messages": [{"role": "user", "content": "Hello!"}],
+      "temperature": 0.7
+    }'
+  ```
 
 ---
 
@@ -73,7 +138,7 @@ Run a lightweight GGUF model (e.g. Llama-3.2-1B, Qwen2.5-0.5B, or LFM2.5-350M):
 Due to the 32-bit architecture memory address space (~2 to 3 GB virtual memory cap per process):
 
 - **Recommended**: **0.5B to 1.5B** parameters (e.g., `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`, `Llama-3.2-1B-Instruct-Q4_K_M.gguf`, `LFM2.5-350M-Q4_K_M.gguf`).
-- **Maximum Practical Limit**: **3B** models with aggressive 4-bit quantization (`Q4_K_M`), provided context length `-c` is kept modest (e.g., 512–1024). Models larger than 3B will exceed the 32-bit addressable virtual memory limit.
+- **Maximum Practical Limit**: **3B** models with 4-bit quantization (`Q4_K_M`), keeping context length `-c` small (e.g. 512–1024). Models larger than 3B will exceed 32-bit virtual memory address space.
 
 ---
 
